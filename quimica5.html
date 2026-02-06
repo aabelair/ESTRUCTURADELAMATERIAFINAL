@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Química i Física - CFA GES 2</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --error: #e74c3c; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--primary); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { background: white; max-width: 700px; width: 100%; padding: 30px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center; }
+        #start-screen img { max-width: 100%; height: 250px; object-fit: contain; border-radius: 10px; margin-bottom: 20px; }
+        input[type="text"] { width: 80%; padding: 12px; margin: 15px 0; border: 2px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        .progress-bar { width: 100%; height: 10px; background: #eee; border-radius: 5px; margin-bottom: 20px; }
+        #progress { height: 100%; background: var(--secondary); width: 0%; border-radius: 5px; transition: 0.3s; }
+        .question { font-size: 1.2rem; font-weight: bold; margin-bottom: 20px; text-align: left; }
+        .options { display: grid; gap: 10px; }
+        button.option { padding: 12px; border: 2px solid #ddd; border-radius: 8px; background: white; cursor: pointer; text-align: left; font-size: 1rem; transition: 0.2s; }
+        button.option:hover { border-color: var(--secondary); background: #f0f8ff; }
+        button.option.correct { background-color: var(--success) !important; color: white; border-color: var(--success); }
+        button.option.wrong { background-color: var(--error) !important; color: white; border-color: var(--error); }
+        #feedback { margin-top: 15px; font-size: 1.3rem; font-weight: bold; height: 30px; }
+        .btn-main { background: var(--secondary); color: white; border: none; padding: 12px 25px; border-radius: 5px; cursor: pointer; font-size: 1.1rem; font-weight: bold; }
+        #next-btn { background: var(--primary); color: white; border: none; padding: 12px; width: 100%; border-radius: 5px; cursor: pointer; margin-top: 20px; display: none; }
+        .q-img { max-width: 100%; height: 150px; margin: 10px 0; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<audio id="applauseSound" src="https://www.myinstants.com/media/sounds/applause_8.mp3"></audio>
+
+<div id="start-screen" class="container">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/Stylised_Lithium_Atom.svg" alt="Àtom d'Hidrogen">
+    <h1>Estructura de la Matèria</h1>
+    <p>Benvingut/da al test de Química i Física del CFA.</p>
+    <input type="text" id="student-name" placeholder="Escriu el teu nom i cognoms">
+    <br>
+    <button class="btn-main" onclick="startQuiz()">COMENÇAR EL TEST</button>
+</div>
+
+<div id="quiz-container" class="container" style="display: none;">
+    <div class="progress-bar"><div id="progress"></div></div>
+    <div id="quiz">
+        <div id="student-display" style="text-align: right; font-style: italic; font-size: 0.9rem; color: #7f8c8d; margin-bottom: 10px;"></div>
+        <div class="question" id="q-text"></div>
+        <div id="q-image-container"></div>
+        <div class="options" id="options-container"></div>
+        <div id="feedback"></div>
+        <button id="next-btn" onclick="nextQuestion()">SEGÜENT PREGUNTA</button>
+    </div>
+</div>
+
+<div id="result-screen" class="container" style="display: none;">
+    <h2>Test Finalitzat</h2>
+    <p id="score-text" style="font-size: 1.5rem;"></p>
+    <button class="btn-main" onclick="location.reload()">Tornar a començar</button>
+</div>
+
+<script>
+    let currentQ = 0;
+    let score = 0;
+    let studentName = "";
+
+    const preguntes = [
+        { q: "Quina partícula té càrrega positiva?", a: ["Electró", "Neutró", "Protó", "Nucli"], c: 2 },
+        { q: "On es troben els protons a l'àtom?", a: ["A l'escorça", "Al nucli", "Orbitant", "Fora"], c: 1 },
+        { q: "Quin model atòmic introduïa les òrbites circulars?", a: ["Dalton", "Bohr", "Thomson", "Rutherford"], c: 1 },
+        { q: "El nombre atòmic (Z) indica el nombre de:", a: ["Neutrons", "Massa", "Protons", "Àtoms"], c: 2 },
+        { q: "Si un àtom té Z=6 i A=14, quants neutrons té?", a: ["6", "14", "20", "8"], c: 3 },
+        { q: "Quin científic va parlar del 'pastís de passes'?", a: ["Dalton", "Rutherford", "Thomson", "Bohr"], c: 2 },
+        { q: "Els electrons tenen càrrega:", a: ["Positiva", "Negativa", "Neutra", "No en tenen"], c: 1 },
+        { q: "Quants electrons caben al primer nivell?", a: ["2", "8", "18", "32"], c: 0 },
+        { q: "L'última capa d'electrons es diu de:", a: ["Massa", "València", "Nucli", "Reacció"], c: 1 },
+        { q: "Les columnes de la taula periòdica són:", a: ["Períodes", "Grups", "Files", "Blocs"], c: 1 },
+        { q: "L'Heli i el Neó són:", a: ["Metalls", "Gasos nobles", "Halògens", "Alcalins"], c: 1 },
+        { q: "H2O és un:", a: ["Element", "Compost", "Mescla", "Àtom"], c: 1 },
+        { q: "Símbol químic del Ferro:", a: ["F", "Fe", "Ir", "Fr"], c: 1 },
+        { q: "Símbol químic del Sodi:", a: ["S", "So", "Na", "Sd"], c: 2 },
+        { q: "Quin enllaç comparteix electrons?", a: ["Iònic", "Covalent", "Metàl·lic", "D'hidrogen"], c: 1 },
+        { q: "NaCl és la fórmula de:", a: ["Aigua", "Sal comuna", "Sucre", "Àcid"], c: 1 },
+        { q: "Quants àtoms d'oxigen té el H2SO4?", a: ["1", "2", "3", "4"], c: 3 },
+        { q: "Una reacció que crema amb oxigen és:", a: ["Síntesi", "Combustió", "Descomposició", "Lenta"], c: 1 },
+        { q: "Si una reacció absorbeix calor és:", a: ["Exotèrmica", "Endotèrmica", "Ràpida", "Catalitzada"], c: 1 },
+        { q: "Quin gas necessita el foc per cremar?", a: ["Nitrogen", "Oxigen", "CO2", "Heli"], c: 1 },
+        { q: "Els elements d'un període estan en la mateixa:", a: ["Columna", "Fila", "Família", "Massa"], c: 1 },
+        { q: "Un catió té càrrega:", a: ["Negativa", "Positiva", "Neutra", "Cap"], c: 1 },
+        { q: "Un accelerador de partícules serveix per:", a: ["Fer fotos", "Fer xocar partícules a gran velocitat", "Crear energia solar", "Mesurar el temps"], c: 1 },
+        { q: "El LHC es troba al laboratori anomenat:", a: ["NASA", "CERN", "ESA", "CSIC"], c: 1 },
+        { q: "Quina partícula NO es pot dividir més?", a: ["Àtom", "Quark", "Molècula", "Nucli"], c: 1 },
+        { q: "La mecànica quàntica estudia:", a: ["Planetes", "El món subatòmic", "Motors", "L'oceà"], c: 1 },
+        { q: "Símbol de l'Oxigen:", a: ["Ox", "O", "O2", "Om"], c: 1 },
+        { q: "El 'mar d'electrons' és típic de l'enllaç:", a: ["Iònic", "Covalent", "Metàl·lic", "Cap"], c: 2 },
+        { q: "Un canvi químic genera:", a: ["Glaç", "Substàncies noves", "Aigua calenta", "Paper tallat"], c: 1 },
+        { q: "Z és el nombre de protons i A és la suma de:", a: ["Protons + Electrons", "Protons + Neutrons", "Electrons + Neutrons", "Massa total"], c: 1 },
+        { q: "El model de Bohr sembla un:", a: ["Sistema solar", "Dònut", "Núvol", "Cubs"], c: 0 },
+        { q: "Símbol del Calci:", a: ["C", "Ca", "Cl", "K"], c: 1 },
+        { q: "Símbol del Potassi:", a: ["P", "Po", "K", "Pt"], c: 2 },
+        { q: "Símbol de l'Or:", a: ["Or", "O", "Au", "Ag"], c: 2 },
+        { q: "Símbol del Clor:", a: ["C", "Cl", "Cr", "Ch"], c: 1 },
+        { q: "Símbol del Carboni:", a: ["Ca", "C", "Cb", "Co"], c: 1 },
+        { q: "Símbol de l'Hidrogen:", a: ["Hi", "H", "Hd", "He"], c: 1 },
+        { q: "Símbol del Nitrogen:", a: ["Ni", "N", "Nt", "Ng"], c: 1 },
+        { q: "La fòrmula CO2 té quants àtoms de carboni?", a: ["1", "2", "3", "Cap"], c: 0 },
+        { q: "La química inorgànica estudia els compostos sense:", a: ["Oxigen", "Carboni (generalment)", "Hidrogen", "Aigua"], c: 1 }
+    ];
+
+    function startQuiz() {
+        studentName = document.getElementById("student-name").value;
+        if (studentName.length < 3) {
+            alert("Si us plau, posa el teu nom.");
+            return;
+        }
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("quiz-container").style.display = "block";
+        document.getElementById("student-display").innerText = "Alumne: " + studentName;
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = preguntes[currentQ];
+        document.getElementById("q-text").innerText = (currentQ + 1) + ". " + q.q;
+        const container = document.getElementById("options-container");
+        container.innerHTML = "";
+        
+        q.a.forEach((opt, i) => {
+            const btn = document.createElement("button");
+            btn.className = "option";
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(i, btn);
+            container.appendChild(btn);
+        });
+
+        document.getElementById("feedback").innerText = "";
+        document.getElementById("next-btn").style.display = "none";
+        updateProgress();
+    }
+
+    function checkAnswer(idx, btn) {
+        const correctIdx = preguntes[currentQ].c;
+        const allButtons = document.querySelectorAll(".option");
+        allButtons.forEach(b => b.disabled = true);
+
+        if (idx === correctIdx) {
+            btn.classList.add("correct");
+            document.getElementById("feedback").innerHTML = "Molt bé! 👏";
+            document.getElementById("feedback").style.color = "var(--success)";
+            document.getElementById("applauseSound").play();
+            score++;
+        } else {
+            btn.classList.add("wrong");
+            allButtons[correctIdx].classList.add("correct");
+            document.getElementById("feedback").innerText = "Torna-ho a provar! 🤔";
+            document.getElementById("feedback").style.color = "var(--error)";
+        }
+        document.getElementById("next-btn").style.display = "block";
+    }
+
+    function nextQuestion() {
+        currentQ++;
+        if (currentQ < preguntes.length) {
+            loadQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function updateProgress() {
+        const percent = (currentQ / preguntes.length) * 100;
+        document.getElementById("progress").style.width = percent + "%";
+    }
+
+    function showResults() {
+        document.getElementById("quiz-container").style.display = "none";
+        document.getElementById("result-screen").style.display = "block";
+        document.getElementById("score-text").innerText = studentName + ", has encertat " + score + " de " + preguntes.length;
+    }
+</script>
+
+</body>
+</html>
